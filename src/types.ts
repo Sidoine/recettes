@@ -17,6 +17,7 @@ export type Recipe = {
   imageUrl: string | null;
   sourceUrl: string | null;
   status: RecipeStatus;
+  tags: string[];
   ingredients: string[];
   steps: string[];
   sourceMarkdown: string | null;
@@ -32,6 +33,7 @@ export type RecipeInput = {
   prepTimeMinutes: number | null;
   cookTimeMinutes: number | null;
   sourceUrl: string | null;
+  tags: string[];
   ingredients: string[];
   steps: string[];
 };

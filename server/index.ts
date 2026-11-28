@@ -37,6 +37,7 @@ const recipePayload = z.object({
   servings: z.number().int().positive().max(50).nullable().optional(),
   prepTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   cookTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
   sourceUrl: z
     .string()
     .trim()
@@ -53,6 +54,16 @@ type RecipeDto = Omit<Recipe, "ingredients" | "steps"> & {
   ingredients: string[];
   steps: string[];
 };
+
+function normalizeTags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  return tags.filter((tag) => {
+    const normalized = tag.trim().toLocaleLowerCase("fr-FR");
+    if (!normalized || seen.has(normalized)) return false;
+    seen.add(normalized);
+    return true;
+  });
+}
 
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -294,6 +305,7 @@ app.get("/api/recipes", async (request, response, next) => {
             OR: [
               { title: { contains: search, mode: "insensitive" } },
               { summary: { contains: search, mode: "insensitive" } },
+              { tags: { has: search } },
             ],
           }
         : undefined,
@@ -475,6 +487,7 @@ app.post("/api/recipes", requireAdmin, async (request, response, next) => {
         slug: await buildUniqueSlug(payload.title),
         summary: payload.summary || null,
         sourceUrl: payload.sourceUrl || null,
+        tags: normalizeTags(payload.tags || []),
       },
     });
 
@@ -504,6 +517,7 @@ app.put("/api/recipes/:id", requireAdmin, async (request, response, next) => {
         slug: await buildUniqueSlug(payload.title, existingRecipe.id),
         summary: payload.summary || null,
         sourceUrl: payload.sourceUrl || null,
+        tags: normalizeTags(payload.tags || []),
       },
     });
 

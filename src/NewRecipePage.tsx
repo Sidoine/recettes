@@ -8,6 +8,7 @@ type RecipeFormState = {
   title: string;
   summary: string;
   sourceUrl: string;
+  tags: string;
   servings: string;
   prepTimeMinutes: string;
   cookTimeMinutes: string;
@@ -19,6 +20,7 @@ const initialFormState: RecipeFormState = {
   title: "",
   summary: "",
   sourceUrl: "",
+  tags: "",
   servings: "",
   prepTimeMinutes: "",
   cookTimeMinutes: "",
@@ -74,6 +76,7 @@ export default function NewRecipePage() {
           title: formState.title.trim(),
           summary: formState.summary.trim() || null,
           sourceUrl: formState.sourceUrl.trim() || null,
+          tags: toLineArray(formState.tags),
           servings: formState.servings ? Number(formState.servings) : null,
           prepTimeMinutes: formState.prepTimeMinutes
             ? Number(formState.prepTimeMinutes)
@@ -206,6 +209,20 @@ export default function NewRecipePage() {
                 setFormState((current) => ({
                   ...current,
                   sourceUrl: event.target.value,
+                }))
+              }
+            />
+          </label>
+
+          <label>
+            <span>Tags, un par ligne (ex. dessert, végétarien, gâteau)</span>
+            <textarea
+              rows={3}
+              value={formState.tags}
+              onChange={(event) =>
+                setFormState((current) => ({
+                  ...current,
+                  tags: event.target.value,
                 }))
               }
             />

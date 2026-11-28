@@ -27,6 +27,8 @@ Les recettes peuvent stocker une image téléversée et l'URL de leur recette d'
 
 Chaque recette a aussi un statut de suivi : non faite, à faire ou faite. Un utilisateur connecté peut cliquer sur le statut pour passer au suivant.
 
+Les recettes acceptent des tags libres, par exemple « dessert », « végétarien » ou « gâteau ». Saisissez un tag par ligne; les tags sont également pris en compte dans la recherche.
+
 Pour que les images restent disponibles après un redéploiement Dokku, configurez un répertoire persistant monté dans `/app/uploads` et définissez `UPLOADS_DIRECTORY=/app/uploads` pour l'application `recettes`. Le volume doit être accessible en écriture par l'utilisateur du conteneur (`32767:32767`).
 
 ## Scripts utiles

@@ -429,6 +429,16 @@ export default function App() {
                   </div>
                 </div>
 
+                {selectedRecipe.tags.length > 0 && (
+                  <div className="recipe-tags" aria-label="Tags de la recette">
+                    {selectedRecipe.tags.map((tag) => (
+                      <span className="recipe-tag" key={tag}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 <div className="recipe-columns">
                   <section>
                     <h4>Ingrédients</h4>
