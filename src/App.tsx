@@ -42,6 +42,13 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const deferredSearch = useDeferredValue(search);
   const currentServings = displayedServings ?? selectedRecipe?.servings ?? null;
+  const recipesForList = recipes
+    .map((recipe, index) => ({ recipe, index }))
+    .sort((first, second) => {
+      const statusPriority = Number(second.recipe.status === "TO_DO") - Number(first.recipe.status === "TO_DO");
+      return statusPriority || first.index - second.index;
+    })
+    .map(({ recipe }) => recipe);
 
   function setServingsWithBounds(nextValue: number | null): void {
     if (nextValue === null || Number.isNaN(nextValue)) {
@@ -256,7 +263,7 @@ export default function App() {
               {!loadingList && !recipes.length && (
                 <p className="muted">Aucune recette trouvée.</p>
               )}
-              {recipes.map((recipe) => (
+              {recipesForList.map((recipe) => (
                 <Link
                   key={recipe.id}
                   className={`recipe-list-item ${recipe.slug === slug ? "active" : ""}`}

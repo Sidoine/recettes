@@ -1,0 +1,3 @@
+interface:
+  display_name: "Recettes Quitoque"
+  short_description: "Importer les recettes de la box de la semaine"
