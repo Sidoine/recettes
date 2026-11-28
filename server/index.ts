@@ -37,6 +37,7 @@ const recipePayload = z.object({
   servings: z.number().int().positive().max(50).nullable().optional(),
   prepTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   cookTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  totalTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
   sourceUrl: z
     .string()

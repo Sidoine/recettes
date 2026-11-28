@@ -17,6 +17,7 @@ type RecipeFormState = {
   servings: string;
   prepTimeMinutes: string;
   cookTimeMinutes: string;
+  totalTimeMinutes: string;
   ingredients: string;
   steps: string;
 };
@@ -45,6 +46,7 @@ function recipeToFormState(recipe: Recipe): RecipeFormState {
     cookTimeMinutes: recipe.cookTimeMinutes
       ? String(recipe.cookTimeMinutes)
       : "",
+    totalTimeMinutes: recipe.totalTimeMinutes ? String(recipe.totalTimeMinutes) : "",
     ingredients: toTextArea(recipe.ingredients),
     steps: toTextArea(recipe.steps),
   };
@@ -63,6 +65,7 @@ function formStateToInput(formState: RecipeFormState): RecipeInput {
     cookTimeMinutes: formState.cookTimeMinutes
       ? Number(formState.cookTimeMinutes)
       : null,
+    totalTimeMinutes: formState.totalTimeMinutes ? Number(formState.totalTimeMinutes) : null,
     ingredients: toLineArray(formState.ingredients),
     steps: toLineArray(formState.steps),
   };
@@ -86,6 +89,7 @@ export default function EditRecipePage() {
     servings: "",
     prepTimeMinutes: "",
     cookTimeMinutes: "",
+    totalTimeMinutes: "",
     ingredients: "",
     steps: "",
   });
@@ -454,6 +458,20 @@ export default function EditRecipePage() {
                   setFormState((current) => ({
                     ...current,
                     cookTimeMinutes: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label>
+              <span>Temps total</span>
+              <input
+                type="number"
+                min="0"
+                value={formState.totalTimeMinutes}
+                onChange={(event) =>
+                  setFormState((current) => ({
+                    ...current,
+                    totalTimeMinutes: event.target.value,
                   }))
                 }
               />

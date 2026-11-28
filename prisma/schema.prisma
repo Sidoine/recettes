@@ -37,6 +37,7 @@ model Recipe {
   servings        Int?
   prepTimeMinutes Int?
   cookTimeMinutes Int?
+  totalTimeMinutes Int?
   imageUrl        String?
   sourceUrl       String?
   status          RecipeStatus @default(NOT_MADE)

@@ -1,4 +1,4 @@
-import { startTransition, useDeferredValue, useEffect, useState } from "react";
+import { Fragment, startTransition, useDeferredValue, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cycleRecipeStatus, fetchRecipeBySlug, fetchRecipes } from "./api";
 import { useAuth } from "./AuthContext";
@@ -11,6 +11,14 @@ const recipeStatusLabels: Record<RecipeStatus, string> = {
 };
 
 const recipeStatusOrder: RecipeStatus[] = ["NOT_MADE", "TO_DO", "MADE"];
+
+function renderStepText(step: string) {
+  return step.split(/(\*\*.+?\*\*)/g).map((part, index) =>
+    part.startsWith("**") && part.endsWith("**")
+      ? <strong key={index}>{part.slice(2, -2)}</strong>
+      : part,
+  );
+}
 
 function nextRecipeStatus(status: RecipeStatus): RecipeStatus {
   const currentIndex = recipeStatusOrder.indexOf(status);
@@ -433,6 +441,14 @@ export default function App() {
                           : "-"}
                       </strong>
                     </div>
+                    <div>
+                      <span>Total</span>
+                      <strong>
+                        {selectedRecipe.totalTimeMinutes
+                          ? `${selectedRecipe.totalTimeMinutes} min`
+                          : "-"}
+                      </strong>
+                    </div>
                   </div>
                 </div>
 
@@ -451,14 +467,30 @@ export default function App() {
                     <h4>Ingrédients</h4>
                     <ul>
                       {selectedRecipe.ingredients.map((ingredient, index) => {
+                        const kitchenPrefix = "Dans votre cuisine : ";
+                        const isKitchenIngredient = ingredient.startsWith(kitchenPrefix);
+                        const firstKitchenIngredient = selectedRecipe.ingredients.findIndex((item) =>
+                          item.startsWith(kitchenPrefix),
+                        );
+                        const category = isKitchenIngredient && index === firstKitchenIngredient ? (
+                          <li className="ingredient-category" key={`${selectedRecipe.id}-ingredient-category`}>
+                            Ingrédients dans votre cuisine
+                          </li>
+                        ) : null;
+                        const visibleIngredient = isKitchenIngredient
+                          ? ingredient.slice(kitchenPrefix.length)
+                          : ingredient;
                         const ratio =
                           displayedServings && selectedRecipe.servings
                             ? displayedServings / selectedRecipe.servings
                             : 1;
                         return (
-                          <li key={`${selectedRecipe.id}-ingredient-${index}`}>
-                            {scaleIngredient(ingredient, ratio)}
-                          </li>
+                          <Fragment key={`${selectedRecipe.id}-ingredient-${index}`}>
+                            {category}
+                            <li>
+                              {scaleIngredient(visibleIngredient, ratio)}
+                            </li>
+                          </Fragment>
                         );
                       })}
                     </ul>
@@ -469,7 +501,7 @@ export default function App() {
                     <ol>
                       {selectedRecipe.steps.map((step, index) => (
                         <li key={`${selectedRecipe.id}-step-${index}`}>
-                          {step}
+                          {renderStepText(step)}
                         </li>
                       ))}
                     </ol>

@@ -156,19 +156,51 @@ async function scrapeRecipe(page, recipeLink) {
     const kitchen = [...new Set([...document.querySelectorAll('#ingredients .kitchen-list li')]
       .filter((element) => element.offsetParent !== null)
       .map((element) => element.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean))];
-    const recipeText = document.querySelector('#steps-default')?.innerText || '';
+    const stepsElement = document.querySelector('#steps-default');
+    const readFormattedText = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent || '';
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const element = node;
+      if (element.tagName === 'BR') return '\n';
+      const text = [...element.childNodes].map(readFormattedText).join('');
+      if (element.matches('strong, b')) return `**${text}**`;
+      if (element.matches('p, div, li, h1, h2, h3, h4')) return `${text}\n`;
+      return text;
+    };
+    const recipeText = stepsElement ? readFormattedText(stepsElement) : '';
     const steps = recipeText.split(/Étape\s+\d+/i)
-      .map((part) => part.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join(' '))
+      .map((part) => {
+        const lines = part.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        if (lines.length === 0) return '';
+
+        // Quitoque présente souvent un intitulé (par ex. « Le riz pilaf »)
+        // sur sa propre ligne, puis les instructions. Ne pas inventer un titre
+        // si la page ne fournit pas cette séparation.
+        const hasHeading = lines.length > 1;
+        const heading = hasHeading ? lines.shift().replace(/^\s*\d+[.)]\s*/, '') : '';
+        const body = lines.join(' ');
+        const sentences = body.split(/(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ])/u).filter(Boolean);
+        return [heading, ...sentences].filter(Boolean).join('\n');
+      })
       .filter(Boolean);
     const image = [...document.querySelectorAll('img[alt]')].find((element) => element.alt.trim() === title);
-    const time = document.querySelector('.recipe-infos-short')?.innerText.match(/\d+\s*min/i)?.[0];
+    const infoItems = [...document.querySelectorAll('.recipe-infos-short .item-info')];
+    const timeMinutes = (label) => {
+      const item = infoItems.find((element) => element.innerText.includes(label));
+      const value = item?.querySelector('p.bold')?.innerText.match(/\d+\s*min/i)?.[0];
+      return value ? Number(value.match(/\d+/)?.[0]) : null;
+    };
+    const tags = [...document.querySelectorAll('#product-tags .badge')]
+      .map((element) => element.innerText.trim()).filter(Boolean);
     const sourceUrl = location.href.split('?')[0];
     return {
       title,
       sourceUrl,
       imageUrl: image?.getAttribute('data-src') || image?.src || null,
       servings: Number(document.querySelector('#ingredients .ingredients p')?.innerText.match(/\d+/)?.[0] || 2),
-      prepTimeMinutes: time ? Number(time.match(/\d+/)?.[0]) : null,
+      prepTimeMinutes: timeMinutes('En cuisine'),
+      totalTimeMinutes: timeMinutes('Total'),
+      tags,
       ingredients: [...ingredients, ...kitchen.map((ingredient) => `Dans votre cuisine : ${ingredient}`)],
       steps,
     };
@@ -184,10 +216,12 @@ function insertSql(recipe) {
     sqlString(randomUUID()), sqlString(recipe.title), sqlString(slug), 'NULL',
     Number.isInteger(recipe.servings) ? recipe.servings : 'NULL',
     Number.isInteger(recipe.prepTimeMinutes) ? recipe.prepTimeMinutes : 'NULL', 'NULL',
-    sqlString(recipe.imageUrl), sqlString(recipe.sourceUrl), "'TO_DO'", "ARRAY['Quitoque']::text[]",
+    Number.isInteger(recipe.totalTimeMinutes) ? recipe.totalTimeMinutes : 'NULL',
+    sqlString(recipe.imageUrl), sqlString(recipe.sourceUrl), "'TO_DO'",
+    `ARRAY[${[...new Set(['Quitoque', ...recipe.tags])].map(sqlString).join(', ')}]::text[]`,
     jsonb(recipe.ingredients), jsonb(recipe.steps), 'NOW()',
   ];
-  return `INSERT INTO "Recipe" ("id", "title", "slug", "summary", "servings", "prepTimeMinutes", "cookTimeMinutes", "imageUrl", "sourceUrl", "status", "tags", "ingredients", "steps", "updatedAt") VALUES (${values.join(', ')}) ON CONFLICT ("slug") DO UPDATE SET "tags" = CASE WHEN 'Quitoque' = ANY("Recipe"."tags") THEN "Recipe"."tags" ELSE array_append("Recipe"."tags", 'Quitoque') END, "updatedAt" = NOW() RETURNING CASE WHEN xmax = 0 THEN 't' ELSE 'f' END || '|' || "title";`;
+  return `INSERT INTO "Recipe" ("id", "title", "slug", "summary", "servings", "prepTimeMinutes", "cookTimeMinutes", "totalTimeMinutes", "imageUrl", "sourceUrl", "status", "tags", "ingredients", "steps", "updatedAt") VALUES (${values.join(', ')}) ON CONFLICT ("slug") DO UPDATE SET "prepTimeMinutes" = COALESCE(EXCLUDED."prepTimeMinutes", "Recipe"."prepTimeMinutes"), "totalTimeMinutes" = COALESCE(EXCLUDED."totalTimeMinutes", "Recipe"."totalTimeMinutes"), "tags" = ARRAY(SELECT DISTINCT unnest("Recipe"."tags" || EXCLUDED."tags")), "updatedAt" = NOW() RETURNING CASE WHEN xmax = 0 THEN 't' ELSE 'f' END || '|' || "title";`;
 }
 
 async function writeToProduction(recipes) {
@@ -239,7 +273,10 @@ async function main() {
   }
 
   console.log(`${label} :`);
-  for (const recipe of recipes) console.log(`- ${recipe.title} [${recipe.ingredients.length} ingrédients, ${recipe.steps.length} étapes]`);
+  for (const recipe of recipes) {
+    const tags = recipe.tags.length ? `; tags : ${recipe.tags.join(', ')}` : '';
+    console.log(`- ${recipe.title} [${recipe.prepTimeMinutes ?? '?'} min en cuisine, ${recipe.totalTimeMinutes ?? '?'} min au total${tags}]`);
+  }
   if (!APPLY) {
     console.log('\nAperçu seulement. Relancez avec --apply pour ajouter ces recettes à la base.');
     return;

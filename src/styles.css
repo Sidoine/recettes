@@ -544,6 +544,16 @@ textarea {
   margin-top: 10px;
 }
 
+.recipe-columns li {
+  white-space: pre-line;
+}
+
+.recipe-columns .ingredient-category {
+  list-style: none;
+  margin: 16px 0 6px -20px;
+  font-weight: 700;
+}
+
 .recipe-form {
   display: grid;
   gap: 16px;
