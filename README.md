@@ -25,6 +25,8 @@ Les recettes sont stockees dans PostgreSQL et gerees depuis l'application. Le de
 
 Les recettes peuvent stocker une image téléversée et l'URL de leur recette d'origine. Les images acceptées sont JPEG, PNG, WebP et GIF, jusqu'à 8 Mo. Le serveur les conserve dans le dossier défini par `UPLOADS_DIRECTORY` (par défaut `uploads/`) et les sert sous `/uploads/`.
 
+Chaque recette a aussi un statut de suivi : non faite, à faire ou faite. Un utilisateur connecté peut cliquer sur le statut pour passer au suivant.
+
 Pour que les images restent disponibles après un redéploiement Dokku, configurez un répertoire persistant monté dans `/app/uploads` et définissez `UPLOADS_DIRECTORY=/app/uploads` pour l'application `recettes`. Le volume doit être accessible en écriture par l'utilisateur du conteneur (`32767:32767`).
 
 ## Scripts utiles

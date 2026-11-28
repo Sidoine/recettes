@@ -105,3 +105,11 @@ export async function deleteRecipeImage(id: string): Promise<Recipe> {
 
   return handleResponse<Recipe>(response);
 }
+
+export async function cycleRecipeStatus(id: string): Promise<Recipe> {
+  const response = await fetch(`/api/recipes/${id}/status`, {
+    method: "POST",
+  });
+
+  return handleResponse<Recipe>(response);
+}

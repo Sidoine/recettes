@@ -4,6 +4,8 @@ export type User = {
   role: "ADMIN" | "USER";
 };
 
+export type RecipeStatus = "NOT_MADE" | "TO_DO" | "MADE";
+
 export type Recipe = {
   id: string;
   title: string;
@@ -14,6 +16,7 @@ export type Recipe = {
   cookTimeMinutes: number | null;
   imageUrl: string | null;
   sourceUrl: string | null;
+  status: RecipeStatus;
   ingredients: string[];
   steps: string[];
   sourceMarkdown: string | null;

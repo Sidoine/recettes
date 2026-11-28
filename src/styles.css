@@ -327,6 +327,62 @@ textarea {
   color: rgba(35, 23, 15, 0.66);
 }
 
+.recipe-list-item .recipe-status-label {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 8px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.recipe-status-button {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.recipe-status-button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.recipe-status-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.status-not_made {
+  color: #70421f;
+  background: #f2e4d4;
+  border-color: #e7d1ba;
+}
+
+.status-to_do {
+  color: #684d00;
+  background: #fff1bd;
+  border-color: #f0dc8e;
+}
+
+.status-made {
+  color: #1f6545;
+  background: #dcefe4;
+  border-color: #bde0cb;
+}
+
 .recipe-card {
   display: grid;
   gap: 24px;

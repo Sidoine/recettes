@@ -1,8 +1,21 @@
 import { startTransition, useDeferredValue, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { fetchRecipeBySlug, fetchRecipes } from "./api";
+import { cycleRecipeStatus, fetchRecipeBySlug, fetchRecipes } from "./api";
 import { useAuth } from "./AuthContext";
-import type { Recipe } from "./types";
+import type { Recipe, RecipeStatus } from "./types";
+
+const recipeStatusLabels: Record<RecipeStatus, string> = {
+  NOT_MADE: "Non faite",
+  TO_DO: "À faire",
+  MADE: "Faite",
+};
+
+const recipeStatusOrder: RecipeStatus[] = ["NOT_MADE", "TO_DO", "MADE"];
+
+function nextRecipeStatus(status: RecipeStatus): RecipeStatus {
+  const currentIndex = recipeStatusOrder.indexOf(status);
+  return recipeStatusOrder[(currentIndex + 1) % recipeStatusOrder.length];
+}
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("fr-FR", {
@@ -24,6 +37,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [loadingRecipe, setLoadingRecipe] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const deferredSearch = useDeferredValue(search);
@@ -36,6 +50,30 @@ export default function App() {
     }
 
     setDisplayedServings(Math.max(1, Math.round(nextValue)));
+  }
+
+  async function handleCycleStatus(): Promise<void> {
+    if (!selectedRecipe || !user || statusUpdating) return;
+
+    setStatusUpdating(true);
+    setErrorMessage(null);
+    try {
+      const updatedRecipe = await cycleRecipeStatus(selectedRecipe.id);
+      setSelectedRecipe(updatedRecipe);
+      setRecipes((currentRecipes) =>
+        currentRecipes.map((recipe) =>
+          recipe.id === updatedRecipe.id
+            ? { ...recipe, status: updatedRecipe.status, updatedAt: updatedRecipe.updatedAt }
+            : recipe,
+        ),
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Mise à jour du statut impossible.",
+      );
+    } finally {
+      setStatusUpdating(false);
+    }
   }
 
   // Fonction pour adapter les quantités d'ingrédients en fonction des portions
@@ -229,6 +267,9 @@ export default function App() {
                     {recipe.summary ||
                       `${recipe.ingredients.length} ingrédients`}
                   </span>
+                  <span className={`recipe-status-label status-${recipe.status.toLowerCase()}`}>
+                    {recipeStatusLabels[recipe.status]}
+                  </span>
                 </Link>
               ))}
             </div>
@@ -237,14 +278,32 @@ export default function App() {
           <section className="panel detail-panel">
             <div className="panel-header">
               <h2>Détail</h2>
-              {isAdmin && selectedRecipe && (
-                <Link
-                  className="action-link action-link-compact"
-                  to={`/recettes/${selectedRecipe.slug}/modifier`}
-                >
-                  Modifier
-                </Link>
-              )}
+              <div className="detail-actions">
+                {selectedRecipe && (
+                  <button
+                    className={`recipe-status-button status-${selectedRecipe.status.toLowerCase()}`}
+                    type="button"
+                    disabled={!user || statusUpdating}
+                    title={
+                      user
+                        ? `Cliquer pour passer à « ${recipeStatusLabels[nextRecipeStatus(selectedRecipe.status)]} »`
+                        : "Connectez-vous pour modifier le statut"
+                    }
+                    aria-label={`Statut : ${recipeStatusLabels[selectedRecipe.status]}. ${user ? `Cliquer pour passer à ${recipeStatusLabels[nextRecipeStatus(selectedRecipe.status)]}.` : "Connectez-vous pour le modifier."}`}
+                    onClick={() => void handleCycleStatus()}
+                  >
+                    {statusUpdating ? "Mise à jour…" : recipeStatusLabels[selectedRecipe.status]}
+                  </button>
+                )}
+                {isAdmin && selectedRecipe && (
+                  <Link
+                    className="action-link action-link-compact"
+                    to={`/recettes/${selectedRecipe.slug}/modifier`}
+                  >
+                    Modifier
+                  </Link>
+                )}
+              </div>
             </div>
             {selectedRecipe && (
               <p className="timestamp" style={{ marginBottom: "16px" }}>

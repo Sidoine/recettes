@@ -13,6 +13,7 @@ import { z } from "zod";
 import {
   clearAuthCookie,
   createToken,
+  requireAuth,
   requireAdmin,
   setAuthCookie,
   verifyToken,
@@ -437,6 +438,33 @@ app.delete(
     }
   },
 );
+
+app.post("/api/recipes/:id/status", requireAuth, async (request, response, next) => {
+  try {
+    const updatedRecipes = await prisma.$queryRaw<Recipe[]>`
+      UPDATE "Recipe"
+      SET
+        "status" = CASE "status"
+          WHEN 'NOT_MADE'::"RecipeStatus" THEN 'TO_DO'::"RecipeStatus"
+          WHEN 'TO_DO'::"RecipeStatus" THEN 'MADE'::"RecipeStatus"
+          ELSE 'NOT_MADE'::"RecipeStatus"
+        END,
+        "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${request.params.id as string}
+      RETURNING *
+    `;
+    const recipe = updatedRecipes[0];
+
+    if (!recipe) {
+      response.status(404).json({ message: "Recette introuvable." });
+      return;
+    }
+
+    response.json(toRecipeDto(recipe));
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.post("/api/recipes", requireAdmin, async (request, response, next) => {
   try {
