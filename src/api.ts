@@ -84,3 +84,24 @@ export async function updateRecipe(
 
   return handleResponse<Recipe>(response);
 }
+
+export async function uploadRecipeImage(
+  id: string,
+  image: File,
+): Promise<Recipe> {
+  const response = await fetch(`/api/recipes/${id}/image`, {
+    method: "POST",
+    headers: { "Content-Type": image.type },
+    body: image,
+  });
+
+  return handleResponse<Recipe>(response);
+}
+
+export async function deleteRecipeImage(id: string): Promise<Recipe> {
+  const response = await fetch(`/api/recipes/${id}/image`, {
+    method: "DELETE",
+  });
+
+  return handleResponse<Recipe>(response);
+}

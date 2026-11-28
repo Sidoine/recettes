@@ -21,6 +21,12 @@ L'API demarre sur `http://localhost:4000` et le frontend sur `http://localhost:5
 
 Les recettes sont stockees dans PostgreSQL et gerees depuis l'application. Le demarrage du serveur ne depend d'aucun fichier de recettes local.
 
+## Images et sources
+
+Les recettes peuvent stocker une image téléversée et l'URL de leur recette d'origine. Les images acceptées sont JPEG, PNG, WebP et GIF, jusqu'à 8 Mo. Le serveur les conserve dans le dossier défini par `UPLOADS_DIRECTORY` (par défaut `uploads/`) et les sert sous `/uploads/`.
+
+Pour que les images restent disponibles après un redéploiement Dokku, configurez un répertoire persistant monté dans `/app/uploads` et définissez `UPLOADS_DIRECTORY=/app/uploads` pour l'application `recettes`. Le volume doit être accessible en écriture par l'utilisateur du conteneur (`32767:32767`).
+
 ## Scripts utiles
 
 - `yarn dev`: demarre le frontend et l'API en mode developpement

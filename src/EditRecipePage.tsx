@@ -1,12 +1,18 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { fetchRecipeBySlug, updateRecipe } from "./api";
+import {
+  deleteRecipeImage,
+  fetchRecipeBySlug,
+  updateRecipe,
+  uploadRecipeImage,
+} from "./api";
 import { useAuth } from "./AuthContext";
 import type { Recipe, RecipeInput } from "./types";
 
 type RecipeFormState = {
   title: string;
   summary: string;
+  sourceUrl: string;
   servings: string;
   prepTimeMinutes: string;
   cookTimeMinutes: string;
@@ -29,6 +35,7 @@ function recipeToFormState(recipe: Recipe): RecipeFormState {
   return {
     title: recipe.title,
     summary: recipe.summary || "",
+    sourceUrl: recipe.sourceUrl || "",
     servings: recipe.servings ? String(recipe.servings) : "",
     prepTimeMinutes: recipe.prepTimeMinutes
       ? String(recipe.prepTimeMinutes)
@@ -45,6 +52,7 @@ function formStateToInput(formState: RecipeFormState): RecipeInput {
   return {
     title: formState.title.trim(),
     summary: formState.summary.trim() || null,
+    sourceUrl: formState.sourceUrl.trim() || null,
     servings: formState.servings ? Number(formState.servings) : null,
     prepTimeMinutes: formState.prepTimeMinutes
       ? Number(formState.prepTimeMinutes)
@@ -64,11 +72,13 @@ export default function EditRecipePage() {
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const lastSavedSignatureRef = useRef("");
   const [formState, setFormState] = useState<RecipeFormState>({
     title: "",
     summary: "",
+    sourceUrl: "",
     servings: "",
     prepTimeMinutes: "",
     cookTimeMinutes: "",
@@ -77,6 +87,7 @@ export default function EditRecipePage() {
   });
   const currentSignature = JSON.stringify(formStateToInput(formState));
   const hasUnsavedChanges = currentSignature !== lastSavedSignatureRef.current;
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const saveStatus = submitting
     ? "saving"
     : errorMessage
@@ -99,10 +110,8 @@ export default function EditRecipePage() {
     }
   }, [authLoading, user, navigate]);
 
-  if (authLoading || user?.role !== "ADMIN") return null;
-
   useEffect(() => {
-    if (!slug) return;
+    if (authLoading || user?.role !== "ADMIN" || !slug) return;
 
     let cancelled = false;
 
@@ -138,7 +147,7 @@ export default function EditRecipePage() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [authLoading, user, slug]);
 
   async function saveFormState(nextState: RecipeFormState): Promise<boolean> {
     if (!recipe || submitting) {
@@ -202,6 +211,44 @@ export default function EditRecipePage() {
     await saveFormState(formState);
   }
 
+  async function handleImageSelect(event: ChangeEvent<HTMLInputElement>) {
+    const image = event.currentTarget.files?.[0];
+    if (!image || !recipe) return;
+
+    setImageUploading(true);
+    setErrorMessage(null);
+    try {
+      const updatedRecipe = await uploadRecipeImage(recipe.id, image);
+      setRecipe(updatedRecipe);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Téléversement de l’image impossible.",
+      );
+    } finally {
+      setImageUploading(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  }
+
+  async function handleImageDelete() {
+    if (!recipe) return;
+
+    setImageUploading(true);
+    setErrorMessage(null);
+    try {
+      const updatedRecipe = await deleteRecipeImage(recipe.id);
+      setRecipe(updatedRecipe);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Suppression de l’image impossible.",
+      );
+    } finally {
+      setImageUploading(false);
+    }
+  }
+
+  if (authLoading || user?.role !== "ADMIN") return null;
+
   if (loading) {
     return (
       <div className="shell single-column-shell">
@@ -244,6 +291,37 @@ export default function EditRecipePage() {
       )}
 
       <section className="panel form-page-panel">
+        <section className="image-editor" aria-label="Image de la recette">
+          <h2>Image de la recette</h2>
+          {recipe?.imageUrl && (
+            <img
+              className="image-preview"
+              src={recipe.imageUrl}
+              alt={`Photo de ${recipe.title}`}
+            />
+          )}
+          <label>
+            <span>Choisir une image (JPEG, PNG, WebP ou GIF, 8 Mo max.)</span>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              disabled={imageUploading}
+              onChange={(event) => void handleImageSelect(event)}
+            />
+          </label>
+          {imageUploading && <p className="muted">Enregistrement de l’image…</p>}
+          {recipe?.imageUrl && (
+            <button
+              className="action-link action-link-secondary image-remove-button"
+              type="button"
+              disabled={imageUploading}
+              onClick={() => void handleImageDelete()}
+            >
+              Retirer l’image
+            </button>
+          )}
+        </section>
         <p
           className={`save-indicator save-indicator-${saveStatus}`}
           aria-live="polite"
@@ -278,6 +356,20 @@ export default function EditRecipePage() {
                 setFormState((current) => ({
                   ...current,
                   summary: event.target.value,
+                }))
+              }
+            />
+          </label>
+
+          <label>
+            <span>Source (URL de la recette d’origine)</span>
+            <input
+              type="url"
+              value={formState.sourceUrl}
+              onChange={(event) =>
+                setFormState((current) => ({
+                  ...current,
+                  sourceUrl: event.target.value,
                 }))
               }
             />

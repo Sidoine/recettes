@@ -31,6 +31,8 @@ model Recipe {
   servings        Int?
   prepTimeMinutes Int?
   cookTimeMinutes Int?
+  imageUrl        String?
+  sourceUrl       String?
   ingredients     Json
   steps           Json
   sourceMarkdown  String?

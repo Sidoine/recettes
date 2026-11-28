@@ -5,7 +5,9 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import { existsSync } from "node:fs";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
@@ -21,6 +23,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const clientDistDirectory = path.resolve(__dirname, "../../dist");
 const clientIndexFile = path.join(clientDistDirectory, "index.html");
+const uploadsDirectory = path.resolve(
+  process.env.UPLOADS_DIRECTORY || path.join(process.cwd(), "uploads"),
+);
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -31,6 +36,14 @@ const recipePayload = z.object({
   servings: z.number().int().positive().max(50).nullable().optional(),
   prepTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   cookTimeMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  sourceUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .url()
+    .refine((value) => /^https?:\/\//i.test(value), "URL HTTP ou HTTPS requise")
+    .nullable()
+    .optional(),
   ingredients: z.array(z.string().trim().min(1).max(300)).min(1),
   steps: z.array(z.string().trim().min(1).max(1000)).min(1),
 });
@@ -46,6 +59,54 @@ function asStringArray(value: unknown): string[] {
   }
 
   return value.filter((entry): entry is string => typeof entry === "string");
+}
+
+const imageExtensions: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
+function isValidImageBuffer(buffer: Buffer, contentType: string): boolean {
+  if (contentType === "image/jpeg") {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+
+  if (contentType === "image/png") {
+    return buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+  }
+
+  if (contentType === "image/webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WEBP"
+    );
+  }
+
+  if (contentType === "image/gif") {
+    const signature = buffer.toString("ascii", 0, 6);
+    return signature === "GIF87a" || signature === "GIF89a";
+  }
+
+  return false;
+}
+
+async function removeStoredImage(imageUrl: string | null): Promise<void> {
+  const prefix = "/uploads/";
+  if (!imageUrl?.startsWith(prefix)) return;
+
+  const filename = imageUrl.slice(prefix.length);
+  if (!filename || path.basename(filename) !== filename) return;
+
+  try {
+    await unlink(path.join(uploadsDirectory, filename));
+  } catch {
+    // A missing old file should not prevent an image from being replaced.
+  }
 }
 
 function toRecipeDto(recipe: Recipe): RecipeDto {
@@ -91,6 +152,14 @@ async function buildUniqueSlug(
 app.use(cors());
 app.use(express.json());
 app.use(cookieParser());
+app.use(
+  "/uploads",
+  express.static(uploadsDirectory, {
+    dotfiles: "deny",
+    index: false,
+    maxAge: "1d",
+  }),
+);
 
 // ─── Auth routes ────────────────────────────────────────────────────────────
 
@@ -285,6 +354,90 @@ app.get("/api/recipes/slug/:slug", async (request, response, next) => {
   }
 });
 
+app.post(
+  "/api/recipes/:id/image",
+  requireAdmin,
+  express.raw({
+    type: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+    limit: "8mb",
+  }),
+  async (request, response, next) => {
+    try {
+      const contentType = request.get("content-type")?.split(";")[0].trim().toLowerCase() || "";
+      const extension = imageExtensions[contentType];
+      const image = request.body;
+
+      if (!extension || !Buffer.isBuffer(image) || image.length === 0) {
+        response.status(400).json({
+          message: "Choisissez une image JPEG, PNG, WebP ou GIF.",
+        });
+        return;
+      }
+
+      if (!isValidImageBuffer(image, contentType)) {
+        response.status(400).json({ message: "Le fichier envoyé n’est pas une image valide." });
+        return;
+      }
+
+      const recipe = await prisma.recipe.findUnique({
+        where: { id: request.params.id as string },
+      });
+      if (!recipe) {
+        response.status(404).json({ message: "Recette introuvable." });
+        return;
+      }
+
+      await mkdir(uploadsDirectory, { recursive: true });
+      const filename = `${randomUUID()}${extension}`;
+      const imageUrl = `/uploads/${filename}`;
+      await writeFile(path.join(uploadsDirectory, filename), image, {
+        flag: "wx",
+      });
+
+      let updatedRecipe: Recipe;
+      try {
+        updatedRecipe = await prisma.recipe.update({
+          where: { id: recipe.id },
+          data: { imageUrl },
+        });
+      } catch (error) {
+        await unlink(path.join(uploadsDirectory, filename)).catch(() => undefined);
+        throw error;
+      }
+
+      await removeStoredImage(recipe.imageUrl);
+      response.json(toRecipeDto(updatedRecipe));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+app.delete(
+  "/api/recipes/:id/image",
+  requireAdmin,
+  async (request, response, next) => {
+    try {
+      const recipe = await prisma.recipe.findUnique({
+        where: { id: request.params.id as string },
+      });
+      if (!recipe) {
+        response.status(404).json({ message: "Recette introuvable." });
+        return;
+      }
+
+      const updatedRecipe = await prisma.recipe.update({
+        where: { id: recipe.id },
+        data: { imageUrl: null },
+      });
+      await removeStoredImage(recipe.imageUrl);
+      response.json(toRecipeDto(updatedRecipe));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 app.post("/api/recipes", requireAdmin, async (request, response, next) => {
   try {
     const payload = recipePayload.parse(request.body);
@@ -293,6 +446,7 @@ app.post("/api/recipes", requireAdmin, async (request, response, next) => {
         ...payload,
         slug: await buildUniqueSlug(payload.title),
         summary: payload.summary || null,
+        sourceUrl: payload.sourceUrl || null,
       },
     });
 
@@ -321,6 +475,7 @@ app.put("/api/recipes/:id", requireAdmin, async (request, response, next) => {
         ...payload,
         slug: await buildUniqueSlug(payload.title, existingRecipe.id),
         summary: payload.summary || null,
+        sourceUrl: payload.sourceUrl || null,
       },
     });
 
@@ -353,6 +508,16 @@ app.use(
       return;
     }
 
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "status" in error &&
+      error.status === 413
+    ) {
+      response.status(413).json({ message: "L’image dépasse la limite de 8 Mo." });
+      return;
+    }
+
     console.error(error);
     response.status(500).json({ message: "Erreur interne du serveur." });
   },
@@ -360,6 +525,7 @@ app.use(
 
 async function startServer(): Promise<void> {
   await prisma.$connect();
+  await mkdir(uploadsDirectory, { recursive: true });
   app.listen(port, () => {
     console.log(`Server listening on http://localhost:${port}`);
   });

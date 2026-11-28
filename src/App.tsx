@@ -264,12 +264,29 @@ export default function App() {
 
             {!loadingRecipe && selectedRecipe && (
               <article className="recipe-card">
+                {selectedRecipe.imageUrl && (
+                  <img
+                    className="recipe-image"
+                    src={selectedRecipe.imageUrl}
+                    alt={`Photo de ${selectedRecipe.title}`}
+                  />
+                )}
                 <div className="recipe-heading">
                   <div>
                     <p className="eyebrow">{selectedRecipe.slug}</p>
                     <h3>{selectedRecipe.title}</h3>
                     {selectedRecipe.summary && (
                       <p className="summary">{selectedRecipe.summary}</p>
+                    )}
+                    {selectedRecipe.sourceUrl && (
+                      <a
+                        className="source-link"
+                        href={selectedRecipe.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Voir la recette d’origine ↗
+                      </a>
                     )}
                   </div>
                   <div className="meta-grid">

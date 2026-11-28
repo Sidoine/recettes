@@ -12,6 +12,8 @@ export type Recipe = {
   servings: number | null;
   prepTimeMinutes: number | null;
   cookTimeMinutes: number | null;
+  imageUrl: string | null;
+  sourceUrl: string | null;
   ingredients: string[];
   steps: string[];
   sourceMarkdown: string | null;
@@ -26,6 +28,7 @@ export type RecipeInput = {
   servings: number | null;
   prepTimeMinutes: number | null;
   cookTimeMinutes: number | null;
+  sourceUrl: string | null;
   ingredients: string[];
   steps: string[];
 };
