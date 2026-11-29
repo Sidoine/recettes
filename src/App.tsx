@@ -310,6 +310,15 @@ export default function App() {
                     {statusUpdating ? "Mise à jour…" : recipeStatusLabels[selectedRecipe.status]}
                   </button>
                 )}
+                {selectedRecipe && (
+                  <button
+                    className="action-link action-link-compact print-button"
+                    type="button"
+                    onClick={() => window.print()}
+                  >
+                    Imprimer
+                  </button>
+                )}
                 {isAdmin && selectedRecipe && (
                   <Link
                     className="action-link action-link-compact"

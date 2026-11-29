@@ -734,3 +734,158 @@ textarea {
     justify-content: flex-start;
   }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 0;
+    background: #fff !important;
+  }
+
+  body {
+    color: #111;
+    font-family: Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+
+  .shell {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .hero,
+  .list-panel,
+  .drawer-toggle-fixed,
+  .drawer-overlay,
+  .notice,
+  .detail-panel > .panel-header,
+  .detail-panel > .timestamp,
+  .detail-actions,
+  .source-link,
+  .recipe-heading .eyebrow,
+  .portions-control button {
+    display: none !important;
+  }
+
+  .layout {
+    display: block;
+  }
+
+  .detail-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .recipe-card {
+    gap: 5mm;
+    color: #111;
+  }
+
+  .recipe-card h3 {
+    color: #111;
+    font-size: 23pt;
+    line-height: 1.15;
+  }
+
+  .recipe-heading {
+    grid-template-columns: 1fr;
+    gap: 4mm;
+  }
+
+  .recipe-image {
+    width: auto;
+    max-width: 100%;
+    max-height: 52mm;
+    margin: 0 auto;
+    border-radius: 0;
+    object-fit: contain;
+  }
+
+  .summary {
+    color: #333;
+  }
+
+  .recipe-tags {
+    gap: 2mm;
+  }
+
+  .recipe-tag {
+    padding: 1mm 2mm;
+    border-color: #888;
+    color: #222;
+    background: transparent;
+    font-size: 8pt;
+  }
+
+  .meta-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3mm;
+  }
+
+  .meta-grid div {
+    padding: 0;
+    background: transparent;
+  }
+
+  .meta-grid span {
+    color: #444;
+    font-size: 8pt;
+  }
+
+  .meta-grid strong {
+    margin-top: 0;
+    font-size: 10pt;
+  }
+
+  .portions-control input {
+    width: 3ch;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-weight: 700;
+    appearance: none;
+  }
+
+  .recipe-columns {
+    grid-template-columns: minmax(52mm, 0.8fr) minmax(0, 1.6fr);
+    gap: 9mm;
+  }
+
+  .recipe-columns h4 {
+    padding-bottom: 1mm;
+    border-bottom: 1px solid #999;
+    color: #111;
+    font-size: 13pt;
+  }
+
+  .recipe-columns ul,
+  .recipe-columns ol {
+    margin-top: 2mm;
+  }
+
+  .recipe-columns li {
+    color: #111;
+    font-size: 9.5pt;
+    line-height: 1.35;
+    break-inside: avoid;
+  }
+
+  .recipe-columns li + li {
+    margin-top: 2mm;
+  }
+
+  .recipe-columns .ingredient-category {
+    margin-top: 4mm;
+  }
+}
