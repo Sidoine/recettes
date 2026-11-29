@@ -10,6 +10,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 
 const APPLY = process.argv.includes('--apply');
+const REFRESH = process.argv.includes('--refresh');
 const INPUT_INDEX = process.argv.indexOf('--input');
 const INPUT_PATH = INPUT_INDEX >= 0 ? process.argv[INPUT_INDEX + 1] : null;
 const QUITOQUE = 'https://www.quitoque.fr';
@@ -61,9 +62,33 @@ function jsonb(value) {
   return `${sqlString(JSON.stringify(value))}::jsonb`;
 }
 
+function readExistingQuitoqueRecipes() {
+  const query = [
+    '\\pset format unaligned',
+    '\\pset tuples_only on',
+    `SELECT COALESCE(json_agg(json_build_object('title', "title", 'href', "sourceUrl") ORDER BY "title"), '[]'::json)`,
+    `FROM "Recipe" WHERE 'Quitoque' = ANY("tags");`,
+    '',
+  ].join('\n');
+  const output = execFileSync('ssh', [
+    '-o', 'BatchMode=yes', 'ubuntu@sidoine.net', 'dokku postgres:connect recettes',
+  ], { input: query, encoding: 'utf8', windowsHide: true });
+  const jsonLine = output.split(/\r?\n/).find((line) => line.trim().startsWith('['));
+  if (!jsonLine) throw new Error('La base n’a pas retourné la liste des recettes Quitoque.');
+  const recipes = JSON.parse(jsonLine);
+  if (recipes.length === 0) throw new Error('Aucune recette taguée Quitoque à réimporter.');
+  for (const recipe of recipes) {
+    if (!recipe.title || !recipe.href) {
+      throw new Error(`La recette « ${recipe.title || 'sans titre'} » n’a pas de source Quitoque; arrêt sans écriture.`);
+    }
+  }
+  return recipes;
+}
+
 async function loadPlaywright() {
   try {
-    return await import('playwright');
+    const playwright = await import('playwright');
+    return playwright.default ?? playwright;
   } catch {
     const require = createRequire(import.meta.url);
     const globalRoot = execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['root', '-g'], {
@@ -72,7 +97,8 @@ async function loadPlaywright() {
     const playwrightPath = require.resolve('playwright', {
       paths: [path.join(globalRoot, '@playwright', 'cli'), globalRoot],
     });
-    return import(pathToFileURL(playwrightPath).href);
+    const playwright = await import(pathToFileURL(playwrightPath).href);
+    return playwright.default ?? playwright;
   }
 }
 
@@ -161,6 +187,7 @@ async function scrapeRecipe(page, recipeLink) {
       if (node.nodeType === Node.TEXT_NODE) return node.textContent || '';
       if (node.nodeType !== Node.ELEMENT_NODE) return '';
       const element = node;
+      if (element.matches('button, [role="button"], .toggle-overlay')) return '';
       if (element.tagName === 'BR') return '\n';
       const text = [...element.childNodes].map(readFormattedText).join('');
       if (element.matches('strong, b')) return `**${text}**`;
@@ -221,7 +248,7 @@ function insertSql(recipe) {
     `ARRAY[${[...new Set(['Quitoque', ...recipe.tags])].map(sqlString).join(', ')}]::text[]`,
     jsonb(recipe.ingredients), jsonb(recipe.steps), 'NOW()',
   ];
-  return `INSERT INTO "Recipe" ("id", "title", "slug", "summary", "servings", "prepTimeMinutes", "cookTimeMinutes", "totalTimeMinutes", "imageUrl", "sourceUrl", "status", "tags", "ingredients", "steps", "updatedAt") VALUES (${values.join(', ')}) ON CONFLICT ("slug") DO UPDATE SET "prepTimeMinutes" = COALESCE(EXCLUDED."prepTimeMinutes", "Recipe"."prepTimeMinutes"), "totalTimeMinutes" = COALESCE(EXCLUDED."totalTimeMinutes", "Recipe"."totalTimeMinutes"), "tags" = ARRAY(SELECT DISTINCT unnest("Recipe"."tags" || EXCLUDED."tags")), "updatedAt" = NOW() RETURNING CASE WHEN xmax = 0 THEN 't' ELSE 'f' END || '|' || "title";`;
+  return `INSERT INTO "Recipe" ("id", "title", "slug", "summary", "servings", "prepTimeMinutes", "cookTimeMinutes", "totalTimeMinutes", "imageUrl", "sourceUrl", "status", "tags", "ingredients", "steps", "updatedAt") VALUES (${values.join(', ')}) ON CONFLICT ("slug") DO UPDATE SET "servings" = COALESCE(EXCLUDED."servings", "Recipe"."servings"), "prepTimeMinutes" = COALESCE(EXCLUDED."prepTimeMinutes", "Recipe"."prepTimeMinutes"), "totalTimeMinutes" = COALESCE(EXCLUDED."totalTimeMinutes", "Recipe"."totalTimeMinutes"), "imageUrl" = COALESCE(EXCLUDED."imageUrl", "Recipe"."imageUrl"), "sourceUrl" = COALESCE(EXCLUDED."sourceUrl", "Recipe"."sourceUrl"), "ingredients" = EXCLUDED."ingredients", "steps" = EXCLUDED."steps", "tags" = ARRAY(SELECT DISTINCT unnest("Recipe"."tags" || EXCLUDED."tags")), "updatedAt" = NOW() RETURNING CASE WHEN xmax = 0 THEN 't' ELSE 'f' END || '|' || "title";`;
 }
 
 async function writeToProduction(recipes) {
@@ -251,10 +278,30 @@ async function main() {
   if (INPUT_INDEX >= 0) {
     recipes = JSON.parse(await readFile(INPUT_PATH, 'utf8'));
     if (!Array.isArray(recipes) || recipes.length === 0) throw new Error('Le fichier d’entrée doit contenir un tableau de recettes.');
+  } else if (REFRESH) {
+    const { chromium } = await loadPlaywright();
+    const context = await chromium.launchPersistentContext(profileDirectory(), {
+      headless: false,
+      ...(process.platform === 'win32' ? { channel: 'chrome' } : {}),
+      timezoneId: 'Europe/Paris',
+    });
+    try {
+      const page = context.pages()[0] || await context.newPage();
+      await page.goto(`${QUITOQUE}/compte/historique-de-commande`, { waitUntil: 'domcontentloaded' });
+      await waitForManualLogin(page);
+      recipes = readExistingQuitoqueRecipes();
+      const refreshedRecipes = [];
+      for (const link of recipes) refreshedRecipes.push(await scrapeRecipe(page, link));
+      recipes = refreshedRecipes;
+      label = `Réimport des ${recipes.length} recettes Quitoque déjà enregistrées`;
+    } finally {
+      await context.close();
+    }
   } else {
     const { chromium } = await loadPlaywright();
     const context = await chromium.launchPersistentContext(profileDirectory(), {
       headless: false,
+      ...(process.platform === 'win32' ? { channel: 'chrome' } : {}),
       timezoneId: 'Europe/Paris',
     });
     try {
