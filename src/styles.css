@@ -199,6 +199,20 @@ textarea {
   position: relative;
 }
 
+.list-panel {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+}
+
+.list-panel > .panel-header {
+  flex: 0 0 auto;
+}
+
 .drawer-header {
   display: flex;
   justify-content: space-between;
@@ -292,6 +306,10 @@ textarea {
 .recipe-list {
   display: grid;
   gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .recipe-list-item {
@@ -674,10 +692,13 @@ textarea {
     bottom: 0;
     width: min(320px, 80vw);
     height: 100vh;
+    max-height: none;
     transform: translateX(-100%);
     transition: transform 300ms ease;
     z-index: 100;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     border-radius: 0;
     padding-top: 20px;
     margin-top: 0;
@@ -685,6 +706,10 @@ textarea {
 
   .drawer.open {
     transform: translateX(0);
+  }
+
+  .drawer > .panel-header {
+    flex: 0 0 auto;
   }
 
   .drawer-close {
