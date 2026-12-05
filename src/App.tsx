@@ -220,12 +220,6 @@ export default function App() {
         ☰
       </button>
       <div className="shell">
-        <header className="hero">
-          <div>
-            <p className="eyebrow">Cuisine familiale</p>
-          </div>
-        </header>
-
         {errorMessage && (
           <div className="notice notice-error">{errorMessage}</div>
         )}
@@ -241,7 +235,6 @@ export default function App() {
           >
             <div className="panel-header">
               <div className="drawer-header">
-                <h2>Consulter</h2>
                 <button
                   className="drawer-close"
                   onClick={() => setDrawerOpen(false)}
@@ -296,7 +289,6 @@ export default function App() {
 
           <section className="panel detail-panel">
             <div className="panel-header">
-              <h2>Détail</h2>
               <div className="detail-actions">
                 {selectedRecipe && (
                   <button
@@ -333,12 +325,6 @@ export default function App() {
                 )}
               </div>
             </div>
-            {selectedRecipe && (
-              <p className="timestamp" style={{ marginBottom: "16px" }}>
-                Mis à jour le {formatDate(selectedRecipe.updatedAt)}
-              </p>
-            )}
-
             {loadingRecipe && (
               <p className="muted">Chargement de la recette…</p>
             )}
@@ -350,6 +336,7 @@ export default function App() {
             )}
 
             {!loadingRecipe && selectedRecipe && (
+              <>
               <article className="recipe-card">
                 {selectedRecipe.imageUrl && (
                   <img
@@ -360,7 +347,6 @@ export default function App() {
                 )}
                 <div className="recipe-heading">
                   <div>
-                    <p className="eyebrow">{selectedRecipe.slug}</p>
                     <h3>{selectedRecipe.title}</h3>
                     {selectedRecipe.summary && (
                       <p className="summary">{selectedRecipe.summary}</p>
@@ -447,14 +433,12 @@ export default function App() {
                           : "-"}
                       </strong>
                     </div>
-                    <div>
-                      <span>Cuisson</span>
-                      <strong>
-                        {selectedRecipe.cookTimeMinutes
-                          ? `${selectedRecipe.cookTimeMinutes} min`
-                          : "-"}
-                      </strong>
-                    </div>
+                    {selectedRecipe.cookTimeMinutes != null && (
+                      <div>
+                        <span>Cuisson</span>
+                        <strong>{selectedRecipe.cookTimeMinutes} min</strong>
+                      </div>
+                    )}
                     <div>
                       <span>Total</span>
                       <strong>
@@ -522,6 +506,10 @@ export default function App() {
                   </section>
                 </div>
               </article>
+              <p className="timestamp recipe-updated">
+                Mis à jour le {formatDate(selectedRecipe.updatedAt)}
+              </p>
+              </>
             )}
           </section>
         </main>

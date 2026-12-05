@@ -81,7 +81,6 @@ export default function LoginPage() {
     <div className="shell single-column-shell">
       <header className="hero hero-compact">
         <div>
-          <p className="eyebrow">Cuisine familiale</p>
           <h1>{hasUsers ? "Connexion" : "Créer le compte admin"}</h1>
           <Link className="action-link action-link-secondary" to="/">
             Retour aux recettes
