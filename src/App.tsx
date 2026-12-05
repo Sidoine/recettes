@@ -64,7 +64,7 @@ export default function App() {
       return;
     }
 
-    setDisplayedServings(Math.max(1, Math.round(nextValue)));
+    setDisplayedServings(Math.max(0.5, Math.round(nextValue * 2) / 2));
   }
 
   async function handleCycleStatus(): Promise<void> {
@@ -108,7 +108,11 @@ export default function App() {
     const formatted =
       scaledQuantity % 1 === 0
         ? Math.round(scaledQuantity).toString()
-        : scaledQuantity.toFixed(1).replace(".", ",");
+        : scaledQuantity
+            .toFixed(2)
+            .replace(/0+$/, "")
+            .replace(/\.$/, "")
+            .replace(".", ",");
 
     return `${formatted} ${rest}`;
   }
@@ -383,7 +387,7 @@ export default function App() {
                             onClick={() =>
                               setServingsWithBounds(
                                 (currentServings ?? selectedRecipe.servings) -
-                                  1,
+                                  0.5,
                               )
                             }
                             aria-label="Réduire le nombre de portions"
@@ -393,7 +397,8 @@ export default function App() {
                           </button>
                           <input
                             type="number"
-                            min="1"
+                            min="0.5"
+                            step="0.5"
                             value={currentServings}
                             onChange={(event) =>
                               setServingsWithBounds(
@@ -409,7 +414,7 @@ export default function App() {
                             onClick={() =>
                               setServingsWithBounds(
                                 (currentServings ?? selectedRecipe.servings) +
-                                  1,
+                                  0.5,
                               )
                             }
                             aria-label="Augmenter le nombre de portions"
